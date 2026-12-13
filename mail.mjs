@@ -27,7 +27,7 @@ const telHref = PHONE.replace(/[^\d+]/g, '').replace(/^(\d{10})$/, '+1$1');
 const para = (t) => `<p style="margin:0 0 16px 0;font-family:${FONT};font-size:16px;line-height:24px;color:#2b2b33;">${t}</p>`;
 
 const detailsTable = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fb" style="background-color:#f4f6fb;border-left:4px solid #006cf6;margin:0 0 20px 0;"><tr><td style="padding:14px 18px;">
-${rows.map(([k, v]) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="80" valign="top" style="font-family:${FONT};font-size:13px;line-height:22px;color:#6b7080;text-transform:uppercase;letter-spacing:0.5px;">${k}</td><td valign="top" style="font-family:${FONT};font-size:16px;line-height:22px;color:#0b0b10;font-weight:bold;">${v}</td></tr></table>`).join('\n')}
+${rows.map(([k, v]) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="104" valign="top" style="font-family:${FONT};font-size:13px;line-height:22px;color:#6b7080;text-transform:uppercase;letter-spacing:0.5px;">${k}</td><td valign="top" style="font-family:${FONT};font-size:16px;line-height:22px;color:#0b0b10;font-weight:bold;">${v}</td></tr></table>`).join('\n')}
 </td></tr></table>`;
 
 const signature = () => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:28px;"><tr><td style="border-top:2px solid #006cf6;padding-top:18px;">
@@ -76,17 +76,84 @@ export function ackEmail(l) {
   return { subject: `We got your ${jobKind(l)} request`, text, html };
 }
 
+// Appointment confirmation: TV mounting and smart-home versions (adapted from Rob's Honor First template).
+const TECH = env.TECHNICIAN || 'Robert D.';
+const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const heading = (t) => `<p style="margin:26px 0 10px 0;font-family:${FONT};font-size:17px;line-height:24px;font-weight:bold;color:#0b0b10;">${t}</p>`;
+const bullets = (items) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 6px 0;">${items.map((t) =>
+  `<tr><td width="20" valign="top" style="font-family:${FONT};font-size:16px;line-height:24px;color:#006cf6;padding:0 0 8px 0;">&bull;</td><td valign="top" style="font-family:${FONT};font-size:16px;line-height:24px;color:#2b2b33;padding:0 0 8px 0;">${t}</td></tr>`).join('')}</table>`;
+
+const CONFIRM_COPY = {
+  tv: {
+    expect: [
+      'Your technician will arrive at the scheduled time.',
+      'Most installs take 1 to 2 hours, depending on the wall type and setup.',
+      'We will make sure your TV is mounted safely, securely and at the best viewing height.',
+    ],
+    prepare: [
+      'The TV and mount are on site (if you are getting the mount from us, we will bring it).',
+      'The wall where the TV will go, and the space in front of it, are clear and easy to reach.',
+      'Your cable box, streaming device, game console or soundbar is handy if you want it connected.',
+      'An adult (18+) is home during the appointment.',
+      'Pets are secured so everyone stays safe.',
+    ],
+    closing: 'We look forward to seeing you and getting your TV on the wall.',
+  },
+  smart: {
+    expect: [
+      'Your technician will arrive at the scheduled time.',
+      'We check your wiring first. If something is not compatible (for example a thermostat with no C-wire, or a switch box with no neutral wire), we explain your options before doing any work.',
+      'Install time depends on the devices. Most single devices take under an hour.',
+      'Before we leave, everything is connected to your Wi-Fi and the app, and we test it with you.',
+    ],
+    prepare: [
+      'Your device(s) are on site with everything that came in the box.',
+      'You know your Wi-Fi network name and password.',
+      'You have downloaded the device\'s app and signed in or created your account, so the device is registered to you.',
+      'We can reach each install spot, and the breaker panel if a switch or floodlight is being replaced (power is turned off briefly).',
+      'An adult (18+) is home during the appointment.',
+      'Pets are secured so everyone stays safe.',
+    ],
+    closing: 'We look forward to getting your smart home set up.',
+  },
+};
+const POLICIES = [
+  'Payment is due when the job is complete. We accept card, Cash App, Venmo or Zelle.',
+  'If you need to reschedule, please let us know at least 24 hours in advance to avoid a rescheduling fee.',
+];
+
 export function confirmEmail(l) {
-  const lines = [`Hi ${first(l.name)},`, '', `Your ${jobKind(l)} appointment is confirmed.`, '', `When: ${when(l.scheduled_start)}`];
-  const rows = [['When', esc(when(l.scheduled_start))]];
-  if (l.address) { lines.push(`Where: ${l.address}`); rows.push(['Where', esc(l.address)]); }
-  if (l.service) { const j = `${l.service}${l.size ? ' (' + l.size + ')' : ''}`; lines.push(`Job: ${j}`); rows.push(['Job', esc(j)]); }
-  if (l.price != null) { lines.push(`Price: $${l.price}`); rows.push(['Price', '$' + esc(l.price)]); }
-  lines.push('', 'Need to change the time or cancel? Just reply to this email.', sign(), '');
-  const html = wrap(`Confirmed: ${when(l.scheduled_start)}`,
-    para(`Hi ${esc(first(l.name))},`) + para(`Your ${jobKind(l)} appointment is <b>confirmed</b>.`) + detailsTable(rows) +
-    para('Need to change the time or cancel? Just reply to this email.'));
-  return { subject: `Appointment confirmed: ${when(l.scheduled_start)}`, text: lines.join('\n'), html };
+  const copy = CONFIRM_COPY[isSmart(l) ? 'smart' : 'tv'];
+  const kind = jobKind(l);
+  const where = l.address ? `${l.address}${l.town && !String(l.address).toLowerCase().includes(String(l.town).toLowerCase()) ? ', ' + l.town : ''}` : `${l.town}, OK`;
+  const rows = [['Date', dayOf(l.scheduled_start)], ['Time', timeOf(l.scheduled_start)], ['Location', where]];
+  if (l.service) rows.push(['Job', `${l.service}${l.size && !isSmart(l) ? ' (' + l.size + ')' : ''}`]);
+  if (l.price != null) rows.push(['Price', `$${l.price}`]);
+  rows.push(['Technician', TECH]);
+  const contact = `${PHONE ? `call or text ${PHONE}, or ` : ''}just reply to this email`;
+
+  const text = [
+    `Hi ${first(l.name)},`, '',
+    `Thank you for choosing TV Mount OK. This email confirms your upcoming ${kind} appointment. Please review the details below.`, '',
+    'APPOINTMENT DETAILS', ...rows.map(([k, v]) => `${k}: ${v}`), '',
+    'WHAT TO EXPECT', ...copy.expect.map((t) => `- ${t}`), '',
+    'HOW TO PREPARE', 'To help everything go smoothly, please make sure:', ...copy.prepare.map((t) => `- ${t}`), '',
+    'PAYMENT & POLICIES', ...POLICIES.map((t) => `- ${t}`), '',
+    'QUESTIONS?', `We are here to help: ${contact}. You can also visit tvmountok.com.`, '',
+    copy.closing, '', 'With gratitude,', TECH, sign(), '',
+  ].join('\n');
+
+  const html = wrap(`Confirmed: ${dayOf(l.scheduled_start)} at ${timeOf(l.scheduled_start)}`,
+    para(`Hi ${esc(first(l.name))},`) +
+    para(`Thank you for choosing TV Mount OK. This email confirms your upcoming <b>${esc(kind)}</b> appointment. Please review the details below.`) +
+    heading('&#128197; Appointment details') + detailsTable(rows.map(([k, v]) => [k, esc(v)])) +
+    heading('&#128295; What to expect') + bullets(copy.expect.map(esc)) +
+    heading('&#128230; How to prepare') + para('To help everything go smoothly, please make sure:') + bullets(copy.prepare.map(esc)) +
+    heading('&#128179; Payment &amp; policies') + bullets(POLICIES.map(esc)) +
+    heading('&#128222; Questions?') + para(`We are here to help: ${esc(contact)}. You can also visit <a href="https://tvmountok.com" style="color:#006cf6;">tvmountok.com</a>.`) +
+    para(esc(copy.closing)) + para(`With gratitude,<br>${esc(TECH)}`));
+  return { subject: `Confirmed: your ${kind} appointment on ${dayOf(l.scheduled_start).replace(/, \d{4}$/, '')}`, text, html };
 }
 
 export async function sendMail(to, { subject, text, html }) {
