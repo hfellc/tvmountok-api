@@ -35,7 +35,7 @@ const signature = () => `<table role="presentation" cellpadding="0" cellspacing=
 <td valign="top" style="padding-right:20px;"><img src="cid:tvmok-logo" width="200" alt="TV Mount OK" style="display:block;width:200px;height:auto;border:0;outline:none;"></td>
 <td valign="top" style="border-left:1px solid #d7dbe6;padding-left:20px;font-family:${FONT};font-size:14px;line-height:22px;color:#2b2b33;">
 <b style="font-size:15px;color:#0b0b10;">TV Mount OK</b><br>
-<span style="color:#6b7080;">TV mounting &middot; Sapulpa, Tulsa &amp; surrounding area</span><br>
+<span style="color:#6b7080;">TV mounting &amp; smart home installs &middot; Sapulpa, Tulsa &amp; surrounding area</span><br>
 ${PHONE ? `<a href="tel:${esc(telHref)}" style="color:#006cf6;text-decoration:none;">${esc(PHONE)}</a><br>` : ''}
 <a href="mailto:contact@tvmountok.com" style="color:#006cf6;text-decoration:none;">contact@tvmountok.com</a><br>
 <a href="https://tvmountok.com" style="color:#006cf6;text-decoration:none;">tvmountok.com</a>
@@ -55,31 +55,36 @@ function wrap(preheader, body) {
 <tr><td height="6" bgcolor="#006cf6" style="background-color:#006cf6;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px 36px 28px 36px;">${body}${signature()}</td></tr>
 </table>
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:16px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:#8a8fa0;">TV Mount OK LLC &middot; Sapulpa, Oklahoma<br>You are receiving this because you requested a TV mounting quote.</td></tr></table>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:16px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:#8a8fa0;">TV Mount OK LLC &middot; Sapulpa, Oklahoma<br>You are receiving this because you requested a quote from TV Mount OK.</td></tr></table>
 </td></tr></table>
 </body></html>`;
 }
 
 const logoAttachment = { filename: 'tv-mount-ok.png', path: new URL('./assets/email-logo.png', import.meta.url).pathname, cid: 'tvmok-logo', contentDisposition: 'inline' };
 
+// Smart-home leads get smart-home wording; everything else is a TV job.
+const isSmart = (l) => /smart/i.test(l.service || '');
+const jobKind = (l) => (isSmart(l) ? 'smart home installation' : 'TV mounting');
+const photoHint = (l) => `If you have photos of ${isSmart(l) ? 'the spot and the device' : 'the wall or the TV'}, just reply to this email and attach them.`;
+
 export function ackEmail(l) {
-  const text = `Hi ${first(l.name)},\n\nThanks for reaching out. We received your request${l.service ? ' for ' + l.service : ''} in ${l.town}.\n\nWe will review the details and reply with a price and available times. If you have photos of the wall or the TV, just reply to this email and attach them.\n${sign()}\n`;
+  const text = `Hi ${first(l.name)},\n\nThanks for reaching out. We received your request${l.service ? ' for ' + l.service : ''} in ${l.town}.\n\nWe will review the details and reply with a price and available times. ${photoHint(l)}\n${sign()}\n`;
   const html = wrap('We received your request and will reply with a price and times.',
     para(`Hi ${esc(first(l.name))},`) +
     para(`Thanks for reaching out. We received your request${l.service ? ' for <b>' + esc(l.service) + '</b>' : ''} in ${esc(l.town)}.`) +
-    para('We will review the details and reply with a price and available times. If you have photos of the wall or the TV, just reply to this email and attach them.'));
-  return { subject: 'We got your TV mounting request', text, html };
+    para(`We will review the details and reply with a price and available times. ${esc(photoHint(l))}`));
+  return { subject: `We got your ${jobKind(l)} request`, text, html };
 }
 
 export function confirmEmail(l) {
-  const lines = [`Hi ${first(l.name)},`, '', 'Your TV mounting appointment is confirmed.', '', `When: ${when(l.scheduled_start)}`];
+  const lines = [`Hi ${first(l.name)},`, '', `Your ${jobKind(l)} appointment is confirmed.`, '', `When: ${when(l.scheduled_start)}`];
   const rows = [['When', esc(when(l.scheduled_start))]];
   if (l.address) { lines.push(`Where: ${l.address}`); rows.push(['Where', esc(l.address)]); }
   if (l.service) { const j = `${l.service}${l.size ? ' (' + l.size + ')' : ''}`; lines.push(`Job: ${j}`); rows.push(['Job', esc(j)]); }
   if (l.price != null) { lines.push(`Price: $${l.price}`); rows.push(['Price', '$' + esc(l.price)]); }
   lines.push('', 'Need to change the time or cancel? Just reply to this email.', sign(), '');
   const html = wrap(`Confirmed: ${when(l.scheduled_start)}`,
-    para(`Hi ${esc(first(l.name))},`) + para('Your TV mounting appointment is <b>confirmed</b>.') + detailsTable(rows) +
+    para(`Hi ${esc(first(l.name))},`) + para(`Your ${jobKind(l)} appointment is <b>confirmed</b>.`) + detailsTable(rows) +
     para('Need to change the time or cancel? Just reply to this email.'));
   return { subject: `Appointment confirmed: ${when(l.scheduled_start)}`, text: lines.join('\n'), html };
 }
