@@ -111,7 +111,7 @@ const CONFIRM_COPY = {
       'Your device(s) are on site with everything that came in the box.',
       'You know your Wi-Fi network name and password.',
       'You have downloaded the device\'s app and signed in or created your account, so the device is registered to you.',
-      'We can reach each install spot, and the breaker panel if a switch or floodlight is being replaced (power is turned off briefly).',
+      'We can reach each install spot (including the garage for a door opener), and the breaker panel if a switch, floodlight or hardwired detector is being replaced (power is turned off briefly).',
       'An adult (18+) is home during the appointment.',
       'Pets are secured so everyone stays safe.',
     ],
