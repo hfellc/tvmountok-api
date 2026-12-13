@@ -17,7 +17,7 @@ const transport = mailEnabled
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 const first = (n) => String(n).trim().split(/\s+/)[0] || 'there';
-const sign = () => `\nTV Mount OK\ncontact@tvmountok.com${PHONE ? '\n' + PHONE : ''}\ntvmountok.com`;
+const sign = () => `\nTV Mount OK (veteran-owned)\ncontact@tvmountok.com${PHONE ? '\n' + PHONE : ''}\ntvmountok.com`;
 
 // ---- HTML layout: table-based, inline styles, web-safe fonts so Outlook (Word engine) renders it like Gmail/Apple Mail ----
 const FONT = 'Arial, Helvetica, sans-serif';
@@ -35,7 +35,7 @@ const signature = () => `<table role="presentation" cellpadding="0" cellspacing=
 <td valign="top" style="padding-right:20px;"><img src="cid:tvmok-logo" width="200" alt="TV Mount OK" style="display:block;width:200px;height:auto;border:0;outline:none;"></td>
 <td valign="top" style="border-left:1px solid #d7dbe6;padding-left:20px;font-family:${FONT};font-size:14px;line-height:22px;color:#2b2b33;">
 <b style="font-size:15px;color:#0b0b10;">TV Mount OK</b><br>
-<span style="color:#6b7080;">TV mounting &amp; smart home installs &middot; Sapulpa, Tulsa &amp; surrounding area</span><br>
+<span style="color:#6b7080;">Veteran-owned &middot; TV mounting &amp; smart home installs &middot; Sapulpa, Tulsa &amp; surrounding area</span><br>
 ${PHONE ? `<a href="tel:${esc(telHref)}" style="color:#006cf6;text-decoration:none;">${esc(PHONE)}</a><br>` : ''}
 <a href="mailto:contact@tvmountok.com" style="color:#006cf6;text-decoration:none;">contact@tvmountok.com</a><br>
 <a href="https://tvmountok.com" style="color:#006cf6;text-decoration:none;">tvmountok.com</a>
@@ -55,7 +55,7 @@ function wrap(preheader, body) {
 <tr><td height="6" bgcolor="#006cf6" style="background-color:#006cf6;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px 36px 28px 36px;">${body}${signature()}</td></tr>
 </table>
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:16px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:#8a8fa0;">TV Mount OK LLC &middot; Sapulpa, Oklahoma<br>You are receiving this because you requested a quote from TV Mount OK.</td></tr></table>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;"><tr><td align="center" style="padding:16px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:#8a8fa0;">TV Mount OK LLC &middot; Veteran-owned &middot; Sapulpa, Oklahoma<br>You are receiving this because you requested a quote from TV Mount OK.</td></tr></table>
 </td></tr></table>
 </body></html>`;
 }
@@ -88,7 +88,9 @@ const CONFIRM_COPY = {
   tv: {
     expect: [
       'Your technician will arrive at the scheduled time.',
-      'Most installs take 1 to 2 hours, depending on the wall type and setup.',
+      (l) => (/premium|hidden|conceal|in-wall/i.test(`${l.service} ${l.size}`)
+        ? 'With in-wall wire concealment or the Premium Mount, plan on about 1 to 2 hours.'
+        : 'A standard mount usually takes under an hour. If we are hiding the wires in the wall, plan on 1 to 2 hours.'),
       'We will make sure your TV is mounted safely, securely and at the best viewing height.',
     ],
     prepare: [
@@ -124,7 +126,8 @@ const POLICIES = [
 ];
 
 export function confirmEmail(l) {
-  const copy = CONFIRM_COPY[isSmart(l) ? 'smart' : 'tv'];
+  const base = CONFIRM_COPY[isSmart(l) ? 'smart' : 'tv'];
+  const copy = { ...base, expect: base.expect.map((t) => (typeof t === 'function' ? t(l) : t)) };
   const kind = jobKind(l);
   const where = l.address ? `${l.address}${l.town && !String(l.address).toLowerCase().includes(String(l.town).toLowerCase()) ? ', ' + l.town : ''}` : `${l.town}, OK`;
   const rows = [['Date', dayOf(l.scheduled_start)], ['Time', timeOf(l.scheduled_start)], ['Location', where]];
@@ -135,7 +138,7 @@ export function confirmEmail(l) {
 
   const text = [
     `Hi ${first(l.name)},`, '',
-    `Thank you for choosing TV Mount OK. This email confirms your upcoming ${kind} appointment. Please review the details below.`, '',
+    `Thank you for choosing TV Mount OK, a local veteran-owned business. This email confirms your upcoming ${kind} appointment. Please review the details below.`, '',
     'APPOINTMENT DETAILS', ...rows.map(([k, v]) => `${k}: ${v}`), '',
     'WHAT TO EXPECT', ...copy.expect.map((t) => `- ${t}`), '',
     'HOW TO PREPARE', 'To help everything go smoothly, please make sure:', ...copy.prepare.map((t) => `- ${t}`), '',
@@ -146,7 +149,7 @@ export function confirmEmail(l) {
 
   const html = wrap(`Confirmed: ${dayOf(l.scheduled_start)} at ${timeOf(l.scheduled_start)}`,
     para(`Hi ${esc(first(l.name))},`) +
-    para(`Thank you for choosing TV Mount OK. This email confirms your upcoming <b>${esc(kind)}</b> appointment. Please review the details below.`) +
+    para(`Thank you for choosing TV Mount OK, a local veteran-owned business. This email confirms your upcoming <b>${esc(kind)}</b> appointment. Please review the details below.`) +
     heading('&#128197; Appointment details') + detailsTable(rows.map(([k, v]) => [k, esc(v)])) +
     heading('&#128295; What to expect') + bullets(copy.expect.map(esc)) +
     heading('&#128230; How to prepare') + para('To help everything go smoothly, please make sure:') + bullets(copy.prepare.map(esc)) +
